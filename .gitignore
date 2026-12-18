@@ -1,0 +1,12 @@
+# Competition data must never be published (rules: COMPETITION USE ONLY, no redistribution)
+data/
+*.zip
+train.csv
+test.csv
+sample_submission.csv
+train/
+test/
+submission*.csv
+*.parquet
+__pycache__/
+.ipynb_checkpoints/

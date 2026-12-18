@@ -1,0 +1,76 @@
+# Competitors and public notebooks (snapshot 2026-12-18, ~10 hours after start)
+
+Source: the competition's public Code, Leaderboard and Discussion tabs, read without logging in.
+Scores are rounded to 2 decimals by Kaggle, so the top ~50 teams all show 0.71 and cannot be told apart.
+"Read in full" means I read the code; "listing only" means I only saw the title, score and votes.
+
+## Leaderboard picture (public, ~35% of test)
+- 417 teams, 1,078 submissions, 2,515 entrants at the time of the snapshot.
+- Ranks 1 to 49 all show 0.71. The public board is a plateau, so small real gains are invisible and the private board (65% of test) will reshuffle it.
+- Nobody has a visible gap over the field. Whoever generalises best to trial patients (STUDYTYPE 1) is likely to win.
+
+## Notebooks
+| Notebook (author) | Public score | Votes | Read in full? | Method as far as seen |
+|---|---|---|---|---|
+| Breasts and Hope (prvsiyan) | 0.70 | 36 | listing only | Source of the 0.71 notebook below (that one is a copy-and-edit) |
+| Novartis LB 0.71 Clinical Cox + Domain Ranks (Kaliden Aiarys) | 0.71 | 30 | **yes** | Copy of "Breasts and Hope" (+103/-25 lines); see detail below |
+| Day 99 - Ranking Breast Cancer Progression (helloromiro) | 0.71 | 19 | listing only | Ranking approach |
+| Novartis Full EDA Explained (proamari) | 0.71 | 13 | listing only | EDA plus a submission |
+| Breast Cancer Progression: Visual Guide and EDA (asteriospanoras) | 0.69 | 14 | listing only | EDA, starter |
+| Novartis Day 100 Risk Set (leoprovorov) | 0.71 | 10 | listing only | Risk-set / landmark framing |
+| Novartis ... _WR (waelr1985) | 0.70 | 5 | listing only | Unknown |
+| Novartis XGBoost Cox Starter, 5-Fold CV (dansmirnov03) | 0.68 | 8 | listing only | XGBoost Cox |
+| Novartis Clinical Cox + Comparable Pairs (hanifnoerrofiq) | 0.71 | 4 | listing only | Copy of Kaliden Aiarys; pairwise model |
+| Day 99 Cox Baseline (mariaroseanderson) | 0.68 | 4 | listing only | Plain Cox |
+| Novartis V3 Ensamble clinico de supervivencia (fabianabelacevedo) | 0.69 | 3 | listing only | Survival ensemble |
+| Novartis fork of the leader (abdallahabdelkerem) | 0.70 | 3 | listing only | Fork of the leading notebook |
+| Novartis progression (abdallahabdelkerem) | 0.57 | 8 | listing only | Early attempt, weak |
+| The First 99 Days Visual Survival Starter (salyamq) | 0.59 | 3 | listing only | EDA starter |
+| Breast Cancer PFS Domain-Robust Cox Ensemble (shiboshreeroyrordev) | 0.66 | 1 | listing only | Cox ensemble |
+| Pure EDA notebooks (evgendvorkin, dabansherwani, dansmirnov03, timmass2, usman707) | none | 3-8 | listing only | No submission |
+
+Observation: most of the 0.71 notebooks are copies of one another (Copy and Edit counts: 22 on the Kaliden Aiarys notebook). The field is converging on one pipeline.
+
+## Deep read: "Clinical Cox + Domain Ranks" (the 0.71 notebook)
+Licence: Apache 2.0. Runs on CPU in about 7 minutes.
+
+**Validation**
+- 5-fold CV, stratified on event and time quartile, repeated 3 times (the notebook says 10 would tighten the error bars).
+- Training data is only STUDYTYPE 2 (1,146 observational patients). There are no trial labels, so nothing can measure trial performance directly.
+- A hand-made "trial-shift stress test": restrict to patients with vitals/ECOG/ECG/QoL records, set visit counts to a constant, add Poisson noise to AE/history/conmed counts.
+
+**Models and their CV Harrell's C (observational patients only)**
+| Model | CV C | Stress C |
+|---|---|---|
+| Cox ridge (own numpy, L-BFGS) | 0.6145 +- 0.0061 | 0.6240 |
+| XGBoost Cox, core + sparse features | 0.6209 +- 0.0045 | 0.6336 |
+| Extra trees on martingale residuals | 0.6142 +- 0.0021 | 0.6286 |
+| XGBoost Cox with visit-schedule counts | 0.6188 +- 0.0042 | 0.6322 |
+| **Rank-average of three** | **0.6247 +- 0.0039** | **0.6383** |
+
+The public leaderboard score of 0.71 is the average of two strata. Honest read: the observational stratum is probably near 0.62, so the trial stratum must be much higher (roughly 0.80 if the average is exact). The data page does not say which. I did not measure it.
+
+**Features:** patient table plus aggregates of the 8 longitudinal tables (first / last / mean / count). Visit-count columns ("schedule") are removed from the final model because trials follow a protocol and counts mean something different there.
+
+## Weaknesses I found (the "loopholes" asked for)
+These are weaknesses of method, not rule violations. I found no cheating route and I am not looking for one.
+
+| # | Weakness | Why it matters | What I will try |
+|---|---|---|---|
+| 1 | Only 3 CV repeats and SE about 0.004; ensemble gain over best single is about 0.004 | Gain is inside noise; "improvements" may be luck | 10+ repeats, paired fold comparison, report paired difference |
+| 2 | Model selection and evaluation reuse the same folds (the notebook admits it) | Optimistic CV | Nested CV or a held-out seed for final choice |
+| 3 | Stress test is invented (Poisson noise, constant visit counts) | Cannot be validated; may reward the wrong features | Use only features whose meaning is the same in both study types; check feature stability across the simulated shift |
+| 4 | 60 study-specific alias columns plus THERAPY5 are all zero in train but active in test STUDYTYPE 1 | Any model that learned a split on a constant column is untouched, but missingness patterns that differ by study can leak the study type into the risk score | Drop or neutralise study-specific columns; rank within STUDYTYPE only |
+| 5 | Rank-averaging members changes nothing across strata, but ranks are computed per batch | If the batch rank is not done per STUDYTYPE, trial and registry patients are mixed | Always rank within STUDYTYPE (the metric only cares about within-stratum order) |
+| 6 | Everyone is copying one notebook | Private-board ranking will be decided by small generalisation differences, not public score | Diverse, simple, stable models; avoid overfitting the public 35% |
+| 7 | One-time 5-fold split ignores that 35% public / 65% private are tiny (~920 patients, ~346 trial) | Trial stratum C has wide error bars | Prefer robust average of many models over a tuned single one |
+
+## Discussion highlights (titles only)
+- "Negative result: shrinking a Cox model toward published MONALEESA hazard ratios hurt both CV and LB" (Kajita Akane).
+- "Clarification regarding LLM-assisted code development" (John Droblyn): worth reading before submitting; I did not read the replies.
+- "Survival Ranking & Multi-Table Clinical Prep: Past Winners, Libraries, Datasets & 2026 Papers" (Mohammed Darrige).
+- Several team-search threads; official Discord is linked from the pinned post.
+
+## Not yet done
+- Only one notebook was read in full. The others should be read before claiming anything about them.
+- No submission has been made. Joining the competition and accepting the rules must be done by you on kaggle.com.
