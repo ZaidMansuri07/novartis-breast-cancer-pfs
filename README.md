@@ -22,7 +22,37 @@ py -3 src/run_core.py "<folder with train.csv>" 5
 py -3 src/make_submission.py "<folder with train.csv>" submission.csv
 ```
 
-## Results so far (5-fold CV repeated 5 times, observational patients only)
+## Current best: v2 blend (`src/features_v2.py`, `src/run_v2.py`)
+5-fold CV repeated 5 times, registry patients only, same folds for every row:
+| Model | CV Harrell's C |
+|---|---|
+| Cox ridge, core (181 features) | 0.6167 |
+| XGBoost Cox, no visit-count features (308) | 0.6207 |
+| Extra trees on martingale residuals, core | 0.6122 |
+| **Rank blend of the three** | **0.6251** (paired gain over best single +0.0044 ± 0.0007) |
+
+For reference, the top public notebook reports 0.6247 on its own folds.
+New clinical features (endocrine-resistance timing, line of therapy, QoL deterioration ≥10 points) changed CV by -0.0002 ± 0.0007, so no gain.
+
+## Public vs private leaderboard simulation (`src/sim_private.py`)
+The 65% private test labels are hidden from everyone, so we imitate the split on our own patients (500 random 35/65 splits of 574):
+| Model | Public 90% range | Private 90% range |
+|---|---|---|
+| Cox core | 0.584 – 0.674 | 0.599 – 0.650 |
+| XGBoost no-schedule | 0.594 – 0.679 | 0.608 – 0.660 |
+| Blend | 0.595 – 0.683 | 0.609 – 0.660 |
+
+- The same model can move about 0.09 on the public board from luck alone.
+- The public winner was also the private winner in only 35% of splits. The blend won the private part most often (261 of 500).
+- So we should choose final submissions by CV, not by public leaderboard rank.
+
+## Crash test on mock data (`src/mock_test.py`)
+Builds 920 mock test patients (346 trial-like) **outside the repo** and runs the one-file Kaggle script on them. All 6 checks pass, run time 12 s. Mock outcomes are made up, so this tests the code only, not the score.
+
+## Kaggle submission
+`py -3 src/build_kaggle.py` writes `kaggle/submission_notebook.py`, a single file to paste into a Kaggle notebook (internet off, CPU). It reads `/kaggle/input/**/train.csv` and writes `submission.csv`.
+
+## Older results (v1 features, 5 repeats)
 | Model | CV Harrell's C |
 |---|---|
 | Cox ridge, core features | 0.6145 |

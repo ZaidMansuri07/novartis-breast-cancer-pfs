@@ -65,6 +65,11 @@ These are weaknesses of method, not rule violations. I found no cheating route a
 | 6 | Everyone is copying one notebook | Private-board ranking will be decided by small generalisation differences, not public score | Diverse, simple, stable models; avoid overfitting the public 35% |
 | 7 | One-time 5-fold split ignores that 35% public / 65% private are tiny (~920 patients, ~346 trial) | Trial stratum C has wide error bars | Prefer robust average of many models over a tuned single one |
 
+## Update 2026-12-18 (later): what testing showed
+- Their feature builder (read in full, section 4) uses timing of diagnosis and prior therapy, plus Day-0 vs first follow-up values. I rebuilt the same ideas in my own code. My blend now gets CV 0.6251 against their 0.6247, which is a tie.
+- Weakness 1 is confirmed. In a 35/65 simulation, a single model's public score swings about 0.09 from luck, and the public winner is the private winner only 35% of the time. The 0.71 plateau on the public board is mostly noise.
+- I found **no data leak or scoring trick**. The test set is hidden and swapped in at rerun, IDs are random hex, and the trial-only columns are constant in train. A "loophole" route does not exist, and looking for one would break rules C.8.d and C.16.
+
 ## Discussion highlights (titles only)
 - "Negative result: shrinking a Cox model toward published MONALEESA hazard ratios hurt both CV and LB" (Kajita Akane).
 - "Clarification regarding LLM-assisted code development" (John Droblyn): worth reading before submitting; I did not read the replies.
