@@ -34,6 +34,16 @@ py -3 src/make_submission.py "<folder with train.csv>" submission.csv
 For reference, the top public notebook reports 0.6247 on its own folds.
 New clinical features (endocrine-resistance timing, line of therapy, QoL deterioration ≥10 points) changed CV by -0.0002 ± 0.0007, so no gain.
 
+### v3 tried and rejected (`src/run_v3.py`, paired against the v2 blend)
+| Change | Paired change in CV C |
+|---|---|
+| XGBoost averaged over 5 seeds | -0.0001 ± 0.0003 |
+| + LightGBM on martingale residuals | -0.0018 ± 0.0004 |
+| + XGBoost depth 3 | -0.0009 ± 0.0003 |
+| All five members | -0.0025 ± 0.0005 |
+
+More members diluted the blend, so the 3-member v2 blend stays.
+
 ## Public vs private leaderboard simulation (`src/sim_private.py`)
 The 65% private test labels are hidden from everyone, so we imitate the split on our own patients (500 random 35/65 splits of 574):
 | Model | Public 90% range | Private 90% range |
