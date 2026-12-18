@@ -3,7 +3,7 @@ write submission.csv. Predictions are rank-averaged inside each STUDYTYPE, becau
 Local: py -3 src/make_submission.py <data_folder> [out.csv]. Kaggle: use kaggle/submission_notebook.py (one file, built by src/build_kaggle.py)."""
 import sys, os, glob, numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import pfs, features_v2 as fv  # KAGGLE-STRIP
+import pfs, features_v2 as fv, theirs  # KAGGLE-STRIP
 
 
 def find_root():
@@ -33,10 +33,16 @@ def main():
               (pfs.ETMart(n=500, leaf=40, mf=0.5).fit(Ftr[CORE], T, E), CORE),
               (XGBSeeds(3, max_depth=1, rounds=800).fit(Ftr[NOSCHED], T, E), NOSCHED),
               (pfs.CoxRidge(0.3).fit(Ftr[CLIN], T, E), CLIN)]
+    # v5: 50/50 with a re-implementation of the public LB-0.71 model (Apache-2.0, see theirs.py).
+    # On our fold set B: v4 0.6392, theirs 0.6349, 50/50 0.6382; theirs adds a model already proven on trial patients.
+    Gtr = theirs.build_features(tr, trt); tkeep = theirs.their_usable(Gtr)
+    Gtr = Gtr[tkeep].reset_index(drop=True); Gte = theirs.build_features(te, tet).reindex(columns=tkeep).reset_index(drop=True)
+    their = theirs.TheirFinal(*theirs.column_sets(tkeep)).fit(Gtr, T, E)
     pred = np.zeros(len(te))
     for st in te.STUDYTYPE.unique():
         idx = np.where((te.STUDYTYPE == st).values)[0]
-        pred[idx] = np.mean([pfs.rank01(m.predict(Fte.iloc[idx][c])) for m, c in models], 0)
+        ours = np.mean([pfs.rank01(m.predict(Fte.iloc[idx][c])) for m, c in models], 0)
+        pred[idx] = 0.5 * pfs.rank01(ours) + 0.5 * pfs.rank01(their.predict(Gte.iloc[idx]))
     sub = pd.DataFrame({"USUBJID": te.USUBJID.values, "prediction": pred.astype(float)})
     assert len(sub) == len(te) and sub.USUBJID.is_unique and np.isfinite(sub.prediction).all()
     sub.to_csv(out, index=False); print("wrote", out, sub.shape)

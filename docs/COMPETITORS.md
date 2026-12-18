@@ -70,6 +70,26 @@ These are weaknesses of method, not rule violations. I found no cheating route a
 - Weakness 1 is confirmed. In a 35/65 simulation, a single model's public score swings about 0.09 from luck, and the public winner is the private winner only 35% of the time. The 0.71 plateau on the public board is mostly noise.
 - I found **no data leak or scoring trick**. The test set is hidden and swapped in at rerun, IDs are random hex, and the trial-only columns are constant in train. A "loophole" route does not exist, and looking for one would break rules C.8.d and C.16.
 
+## Their final model, rebuilt and measured honestly (src/theirs.py)
+Their final submission ("Clinical" variant) is `.78 * old + .22 * small-XGB-on-clinical`, where `old = .65 * (Cox + XGB + ET) + .35 * DomainBlend` and DomainBlend has its own weights (.23/.47/.30, .25/.75, .55/.45) over 4 extra XGBoost models and 1 extra-trees model. That is about 10 models and 9 hand-set weights.
+
+My rebuild matches their published output on the 6 placeholder patients. On our two independent fold sets:
+| Model | Fold set A | Fold set B (honest) |
+|---|---|---|
+| Their final (LB 0.71) | 0.6278 | 0.6349 |
+| Our v2 (LB 0.70) | 0.6281 | 0.6347 |
+| Our v4 (LB 0.69) | 0.6357 | 0.6392 |
+| 50/50 ours v4 + theirs = v5 | 0.6330 | 0.6382 |
+
+### Their mistakes, confirmed by measurement
+1. **Weights tuned on the same folds they score on.** Nine hand-set weights, chosen and reported on one fold set. On a fresh fold set their final is no better than our plain 3-model v2 (0.6349 vs 0.6347).
+2. **Picking a winner from a +0.002 gain.** They chose "Clinical" over "V1" on a +0.0021 CV gain (11 of 15 folds). That is inside the noise, so the choice proves nothing.
+3. **Invented stress test.** The "trial-shift" check uses made-up Poisson noise. It cannot tell you anything about real trial patients, and it was also used for selection.
+4. **They found the right idea and under-used it.** Clinical-only features were their best gain. We pushed further: a Cox model on clinical features alone is our best single model (B 0.630 vs their 0.635 for the whole 10-model stack).
+
+### Lesson for us
+Our v4 beats them on registry patients (B 0.6392 vs 0.6349), but it scored lower on the public board (0.69 vs 0.71). The trial half is the unknown. v5 keeps their model in a 50/50 mix as a hedge on trial patients and costs only 0.001 on registry CV.
+
 ## Discussion highlights (titles only)
 - "Negative result: shrinking a Cox model toward published MONALEESA hazard ratios hurt both CV and LB" (Kajita Akane).
 - "Clarification regarding LLM-assisted code development" (John Droblyn): worth reading before submitting; I did not read the replies.
